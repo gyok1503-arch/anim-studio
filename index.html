@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>২ডি অ্যানিমেশন স্টুডিও</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16161d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#16161d;color:#eee;font-family:"Noto Sans Bengali","Vrinda","Nirmala UI",sans-serif;font-size:13px}
+body{display:grid;grid-template-columns:300px 1fr 300px;overflow:hidden}
+aside{overflow:auto;padding:12px;background:#1d1d27}
+#left{border-right:1px solid #2c2c3a}
+#right{border-left:1px solid #2c2c3a}
+h3{margin:16px 0 6px;font-size:14px;color:#f0b35a}
+h3:first-child{margin-top:0}
+textarea{width:100%;height:150px;background:#0e0e14;color:#cde;border:1px solid #333;border-radius:6px;font:12px/1.4 monospace;padding:6px;resize:vertical}
+button{font:inherit;background:#f0b35a;color:#2a1a10;border:0;border-radius:6px;padding:7px 11px;font-weight:700;cursor:pointer;margin:2px 2px 2px 0}
+button.ghost{background:#33334a;color:#eee}
+button.danger{background:#7a2e2e;color:#fff}
+button:disabled{opacity:.5;cursor:default}
+input[type=text],input[type=number],select,textarea.small{width:100%;background:#0e0e14;color:#eee;border:1px solid #333;border-radius:5px;padding:5px;font:inherit}
+textarea.small{height:58px}
+input[type=color]{width:46px;height:28px;border:0;background:none;padding:0}
+.row{display:flex;gap:6px;align-items:center;margin:5px 0}
+.row>label{min-width:58px;color:#aaa;font-size:12px}
+.row>*:not(label){flex:1}
+.hint{color:#8a8aa0;font-size:11.5px;line-height:1.5;margin:4px 0}
+#viewport{position:relative;overflow:hidden;background:#0a0a0f}
+#wrap{position:absolute;width:960px;height:540px;transform-origin:0 0;background:#000;overflow:hidden}
+#frame{position:absolute;left:0;top:0;width:960px;height:540px;border:0}
+#over{position:absolute;inset:0;pointer-events:none}
+.it{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;pointer-events:auto;cursor:move;user-select:none;font-weight:900;line-height:1.3;text-align:center;display:none}
+.it.sel{outline:2px dashed #f0b35a;outline-offset:6px}
+.st1{color:#f5e6c0;text-shadow:0 3px 0 #2a1a10,0 0 4px #000}
+.st2{color:#ff7a5a;text-shadow:0 3px 0 #2a1a10,0 0 4px #000}
+.st3{color:#9ec7ff;text-shadow:0 3px 0 #2a1a10,0 0 4px #000}
+.st4{color:#fff;background:rgba(10,10,20,.78);padding:.2em .6em;border-radius:12px;font-weight:700;text-shadow:none}
+#bar{grid-column:2;position:absolute;left:300px;right:300px;bottom:0;height:0}
+#controls{position:absolute;left:0;right:0;bottom:0;height:96px;background:#1d1d27;border-top:1px solid #2c2c3a;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+#seek{width:100%}
+.ctl{display:flex;gap:8px;align-items:center}
+#time{font-variant-numeric:tabular-nums;color:#bbb;min-width:150px}
+.list{max-height:190px;overflow:auto;border:1px solid #2c2c3a;border-radius:6px}
+.li{padding:5px 7px;border-bottom:1px solid #2c2c3a;cursor:pointer;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li.on{background:#33334a}
+.li small{color:#8a8aa0}
+.stylebox{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stylebox label{background:#0e0e14;border:1px solid #333;border-radius:6px;padding:6px;cursor:pointer;text-align:center;font-size:12px}
+.stylebox input{display:none}
+.stylebox input:checked+span{outline:2px solid #f0b35a;border-radius:6px}
+.sample{display:block;padding:6px 8px;border-radius:6px;background:#0e0e14;font-weight:900;font-size:17px;text-align:center}
+
+@media (max-width:820px){
+  body{grid-template-columns:1fr;grid-template-rows:auto auto auto;height:auto;overflow:auto}
+  main{order:-1;height:62vh;min-height:320px}
+  aside{overflow:visible;border:0!important}
+  #left,#right{border-top:1px solid #2c2c3a;padding-bottom:24px}
+  .list{max-height:260px}
+}
+@media (pointer:coarse){ #btnRec{display:none} #recHint{display:none} }
+</style>
+</head>
+<body>
+
+<aside id="left">
+  <h3>অ্যানিমেশন কোড</h3>
+  <textarea id="code" spellcheck="false"></textarea>
+  <div class="row">
+    <button id="run">কোড চালাও</button>
+    <label class="ghost button" style="cursor:pointer"><input type="file" id="codeFile" accept=".html,.htm,.txt" hidden>ফাইল থেকে</label>
+  </div>
+  <p class="hint">কোডে একটা <b>startStory</b>, <b>play</b> বা <b>start</b> নামের ফাংশন থাকলে প্লে চাপলে সেটা চলবে। থামানোর জন্য <b>pause</b> আর আবার চালানোর জন্য <b>resume</b> নামেও ফাংশন রাখা যায়।</p>
+
+  <h3>ভয়েস ওভার</h3>
+  <div class="row"><input type="file" id="voice" accept="audio/*"></div>
+  <p class="hint" id="voiceInfo">কোনো ভয়েস যুক্ত নেই। ভয়েস থাকলে অ্যানিমেশন ও ক্যাপশন ভয়েসের সময় ধরে চলবে।</p>
+
+  <h3>SRT ক্যাপশন</h3>
+  <div class="row"><input type="file" id="srt" accept=".srt,.txt"></div>
+  <div class="row">
+    <button class="ghost" id="clearCaps">সব ক্যাপশন মুছো</button>
+  </div>
+</aside>
+
+<main id="viewport">
+  <div id="wrap">
+    <iframe id="frame" sandbox="allow-scripts"></iframe>
+    <div id="over"></div>
+  </div>
+  <div id="controls">
+    <input type="range" id="seek" min="0" max="60" step="0.05" value="0">
+    <div class="ctl">
+      <button id="btnPlay">▶ প্লে</button>
+      <button class="ghost" id="btnRestart">↺ আবার</button>
+      <span id="time">০.০ / ০.০ সে.</span>
+      <span style="flex:1"></span>
+      <button class="ghost" id="btnRec">⏺ এক্সপোর্ট (কম্পিউটারে)</button>
+    </div>
+    <div class="hint" id="recHint" style="margin:0"></div>
+  </div>
+</main>
+
+<aside id="right">
+  <h3>টেক্সট ও ক্যাপশন</h3>
+  <div class="row">
+    <button id="addText">+ টেক্সট যোগ</button>
+  </div>
+  <div class="list" id="list"></div>
+
+  <h3>এডিট</h3>
+  <div id="editor" style="opacity:.4;pointer-events:none">
+    <div class="row"><label>লেখা</label></div>
+    <textarea class="small" id="ed-text"></textarea>
+    <div class="row"><label>X / Y</label><input type="number" id="ed-x"><input type="number" id="ed-y"></div>
+    <div class="row"><label>আকার</label><input type="number" id="ed-size" min="10" max="200"></div>
+    <div class="row"><label>রং</label><input type="color" id="ed-color"><button class="ghost" id="ed-colorclr">ডিফল্ট</button></div>
+    <div class="row"><label>ফন্ট</label>
+      <select id="ed-font">
+        <option value="">ডিফল্ট</option>
+        <option value="'Noto Sans Bengali',sans-serif">বাংলা সানস</option>
+        <option value="'Noto Serif Bengali',serif">বাংলা সেরিফ</option>
+        <option value="'Comic Sans MS','Comic Neue',cursive">কমিক</option>
+        <option value="Arial,sans-serif">Arial</option>
+      </select></div>
+    <div class="row"><label>শুরু (সে.)</label><input type="number" id="ed-start" step="0.1" min="0"></div>
+    <div class="row"><label>শেষ (সে.)</label><input type="number" id="ed-end" step="0.1" min="0"></div>
+    <div class="row"><label>স্টাইল</label>
+      <select id="ed-style">
+        <option value="">গ্লোবাল স্টাইল</option>
+        <option value="st1">কার্টুন ক্রিম</option>
+        <option value="st2">স্পিকার (কমলা)</option>
+        <option value="st3">তথ্য (নীল)</option>
+        <option value="st4">বক্সে সাদা</option>
+      </select></div>
+    <div class="row"><button class="danger" id="ed-del">মুছে ফেলো</button></div>
+  </div>
+
+  <h3>গ্লোবাল স্টাইল</h3>
+  <div class="stylebox" id="styles">
+    <label><input type="radio" name="gstyle" value="st1" checked><span class="sample st1">কার্টুন</span></label>
+    <label><input type="radio" name="gstyle" value="st2"><span class="sample st2">স্পিকার</span></label>
+    <label><input type="radio" name="gstyle" value="st3"><span class="sample st3">তথ্য</span></label>
+    <label><input type="radio" name="gstyle" value="st4"><span class="sample st4">বক্স</span></label>
+  </div>
+  <div class="row"><button class="ghost" id="applyStyle">সব ক্যাপশনে এই স্টাইল দাও</button></div>
+  <p class="hint">টেক্সট বা ক্যাপশনে মাউসে টেনে স্ক্রিনে জায়গা বদলানো যাবে।</p>
+</aside>
+
+<audio id="audio" preload="auto"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+const BASE_W = 960, BASE_H = 540, LS = 'anim-studio-v1';
+const audio = $('audio'), frame = $('frame'), over = $('over'), wrap = $('wrap'), viewport = $('viewport');
+const BRIDGE = `<script>addEventListener('message',function(e){var d=e.data;if(!d||!d.cmd)return;var f=[window.startStory,window.play,window.start].filter(function(x){return typeof x==='function'})[0];if(d.cmd==='play'||d.cmd==='restart'){if(f)f();}else if(d.cmd==='resume'){if(typeof window.resume==='function')window.resume();}else if(d.cmd==='pause'){if(typeof window.pause==='function')window.pause();}});<\/script>`;
+
+const DEFAULT_CODE = `<!DOCTYPE html><html><body style="margin:0;background:#2b2a55">
+<div id="b" style="position:absolute;width:60px;height:60px;border-radius:50%;background:#f0b35a;left:0;top:240px"></div>
+<script>function play(){document.getElementById('b').animate([{left:'0px'},{left:'840px'}],{duration:5000,fill:'forwards',easing:'ease-in-out'});}<\/script>
+</body></html>`;
+
+let S = { items: [], sel: null, gstyle: 'st1', playing: false, t0: 0, pausedAt: 0, duration: 0, recording: false, scale: 1 };
+let drag = null;
+
+/* ---------- সেভ/লোড ---------- */
+function save(){
+  try{ localStorage.setItem(LS, JSON.stringify({items:S.items, gstyle:S.gstyle, code:$('code').value})); }catch(e){}
+}
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem(LS) || 'null');
+    if(d){ S.items = d.items || []; S.gstyle = d.gstyle || 'st1'; $('code').value = d.code || DEFAULT_CODE; }
+    else $('code').value = DEFAULT_CODE;
+  }catch(e){ $('code').value = DEFAULT_CODE; }
+  document.querySelector(`input[name=gstyle][value="${S.gstyle}"]`).checked = true;
+}
+
+/* ---------- স্কেল ---------- */
+function fit(){
+  const vw = viewport.clientWidth, vh = viewport.clientHeight;
+  S.scale = Math.min(1, (vw - 24) / BASE_W, (vh - 24 - 0) / BASE_H);
+  if(S.scale <= 0) S.scale = 0.1;
+  const w = BASE_W*S.scale, h = BASE_H*S.scale;
+  wrap.style.transform = `scale(${S.scale})`;
+  wrap.style.left = ((vw - w)/2) + 'px';
+  wrap.style.top = ((vh - h)/2 - 40) + 'px';
+}
+window.addEventListener('resize', fit);
+
+/* ---------- সময় ---------- */
+const hasAudio = () => !!audio.src && isFinite(audio.duration);
+function getT(){
+  if(hasAudio()) return audio.currentTime;
+  return S.playing ? (performance.now() - S.t0)/1000 : S.pausedAt;
+}
+function total(){
+  if(hasAudio()) return audio.duration;
+  if(S.duration) return S.duration;
+  const m = Math.max(0, ...S.items.map(i => i.end || 0));
+  return m || 60;
+}
+function post(cmd){ try{ frame.contentWindow.postMessage({cmd}, '*'); }catch(e){} }
+
+function play(){
+  if(S.playing) return;
+  const t = getT();
+  S.playing = true;
+  if(hasAudio()){ audio.play().catch(()=>{}); }
+  else S.t0 = performance.now() - S.pausedAt*1000;
+  post(t < 0.2 ? 'play' : 'resume');
+  $('btnPlay').textContent = '❚❚ থামাও';
+}
+function pause(){
+  if(!S.playing) return;
+  S.pausedAt = getT();
+  S.playing = false;
+  if(hasAudio()) audio.pause();
+  post('pause');
+  $('btnPlay').textContent = '▶ প্লে';
+}
+function restart(){
+  S.playing = false;
+  S.pausedAt = 0;
+  if(hasAudio()) { audio.pause(); audio.currentTime = 0; }
+  post('restart');
+  play();
+}
+function seekTo(v){
+  if(hasAudio()) audio.currentTime = v;
+  else{
+    S.pausedAt = v;
+    if(S.playing) S.t0 = performance.now() - v*1000;
+  }
+}
+$('btnPlay').onclick = () => S.playing ? pause() : play();
+$('btnRestart').onclick = restart;
+$('seek').addEventListener('input', e => seekTo(parseFloat(e.target.value)));
+
+/* ---------- কোড চালানো ---------- */
+function runCode(){
+  frame.srcdoc = $('code').value + BRIDGE;
+  S.playing = false; S.pausedAt = 0;
+  $('btnPlay').textContent = '▶ প্লে';
+  save();
+}
+$('run').onclick = runCode;
+$('codeFile').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  $('code').value = await f.text(); runCode();
+};
+
+/* ---------- ভয়েস ---------- */
+$('voice').onchange = e => {
+  const f = e.target.files[0];
+  if(!f){ audio.removeAttribute('src'); return; }
+  audio.src = URL.createObjectURL(f);
+  audio.onloadedmetadata = () => {
+    $('voiceInfo').textContent = `ভয়েস যুক্ত: ${f.name} (${audio.duration.toFixed(1)} সেকেন্ড)`;
+    $('seek').max = audio.duration;
+  };
+  S.pausedAt = 0; S.playing = false;
+  $('btnPlay').textContent = '▶ প্লে';
+};
+
+/* ---------- SRT ---------- */
+function parseSRT(txt){
+  const out = [];
+  const blocks = txt.replace(/\r/g,'').trim().split(/\n\s*\n/);
+  const re = /(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)/;
+  for(const b of blocks){
+    const lines = b.split('\n');
+    const idx = lines.findIndex(l => re.test(l));
+    if(idx < 0) continue;
+    const m = lines[idx].match(re);
+    const s = (+m[1])*3600 + (+m[2])*60 + (+m[3]) + (+m[4])/1000;
+    const e = (+m[5])*3600 + (+m[6])*60 + (+m[7]) + (+m[8])/1000;
+    const text = lines.slice(idx+1).join('\n').trim();
+    if(text) out.push({s,e,text});
+  }
+  return out;
+}
+$('srt').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  const cues = parseSRT(await f.text());
+  for(const c of cues){
+    S.items.push({ id: uid(), kind:'cap', text:c.text, x:480, y:470, size:34, color:'', font:'', start:c.s, end:c.e, style:'' });
+  }
+  save(); renderList();
+  alert(`${cues.length}টি ক্যাপশন যুক্ত হলো।`);
+  e.target.value = '';
+};
+$('clearCaps').onclick = () => {
+  S.items = S.items.filter(i => i.kind !== 'cap');
+  if(S.sel && !S.items.find(i => i.id === S.sel)) S.sel = null;
+  save(); renderList(); fillEditor();
+};
+
+/* ---------- টেক্সট আইটেম ---------- */
+let uidN = 0;
+const uid = () => 'i' + Date.now().toString(36) + (uidN++);
+function addText(){
+  const t = getT();
+  const it = { id: uid(), kind:'text', text:'নতুন টেক্সট', x:480, y:120, size:44, color:'', font:'', start:t, end:t+4, style:'' };
+  S.items.push(it); S.sel = it.id;
+  save(); renderList(); fillEditor();
+}
+$('addText').onclick = addText;
+
+function selItem(){ return S.items.find(i => i.id === S.sel); }
+
+function renderList(){
+  const list = $('list'); list.innerHTML = '';
+  S.items.slice().sort((a,b)=>a.start-b.start).forEach(it => {
+    const d = document.createElement('div');
+    d.className = 'li' + (it.id === S.sel ? ' on' : '');
+    d.innerHTML = `<small>${it.start.toFixed(1)}–${it.end.toFixed(1)}s ${it.kind==='cap'?'[ক্যাপশন]':''}</small> ${escapeHtml(it.text.replace(/\n/g,' '))}`;
+    d.onclick = () => { S.sel = it.id; renderList(); fillEditor(); };
+    list.appendChild(d);
+  });
+}
+
+function fillEditor(){
+  const it = selItem();
+  const ed = $('editor');
+  if(!it){ ed.style.opacity = .4; ed.style.pointerEvents = 'none'; return; }
+  ed.style.opacity = 1; ed.style.pointerEvents = 'auto';
+  $('ed-text').value = it.text;
+  $('ed-x').value = Math.round(it.x);
+  $('ed-y').value = Math.round(it.y);
+  $('ed-size').value = it.size;
+  $('ed-color').value = it.color || '#ffffff';
+  $('ed-font').value = it.font || '';
+  $('ed-start').value = it.start.toFixed(2);
+  $('ed-end').value = it.end.toFixed(2);
+  $('ed-style').value = it.style || '';
+}
+function readEditor(){
+  const it = selItem(); if(!it) return;
+  it.text = $('ed-text').value;
+  it.x = +$('ed-x').value || 0;
+  it.y = +$('ed-y').value || 0;
+  it.size = +$('ed-size').value || 34;
+  it.color = it.color || '';
+  it.font = $('ed-font').value;
+  it.start = +$('ed-start').value || 0;
+  it.end = +$('ed-end').value || it.start + 1;
+  it.style = $('ed-style').value;
+  save(); renderList();
+}
+['ed-text','ed-x','ed-y','ed-size','ed-font','ed-start','ed-end','ed-style'].forEach(id => $(id).addEventListener('input', readEditor));
+$('ed-color').addEventListener('input', e => { const it = selItem(); if(it){ it.color = e.target.value; save(); } });
+$('ed-colorclr').onclick = () => { const it = selItem(); if(it){ it.color = ''; save(); } };
+$('ed-del').onclick = () => {
+  S.items = S.items.filter(i => i.id !== S.sel);
+  S.sel = null; save(); renderList(); fillEditor();
+};
+
+document.querySelectorAll('input[name=gstyle]').forEach(r => r.onchange = () => { S.gstyle = r.value; save(); });
+$('applyStyle').onclick = () => {
+  S.items.forEach(i => { if(i.kind === 'cap') i.style = ''; });
+  save(); renderList(); fillEditor();
+  alert('ক্যাপশনগুলো এখন গ্লোবাল স্টাইল ব্যবহার করবে।');
+};
+
+/* ---------- স্ক্রিনে রেন্ডার ---------- */
+const els = new Map();
+function getEl(id){
+  if(els.has(id)) return els.get(id);
+  const el = document.createElement('div');
+  el.className = 'it';
+  el.addEventListener('pointerdown', e => {
+    S.sel = id; renderList(); fillEditor();
+    el.setPointerCapture(e.pointerId);
+    drag = id;
+  });
+  el.addEventListener('pointermove', e => {
+    if(drag !== id) return;
+    const it = S.items.find(i => i.id === id); if(!it) return;
+    const r = wrap.getBoundingClientRect();
+    const sc = r.width / BASE_W;
+    it.x = (e.clientX - r.left)/sc;
+    it.y = (e.clientY - r.top)/sc;
+    if(S.sel === id){ $('ed-x').value = Math.round(it.x); $('ed-y').value = Math.round(it.y); }
+  });
+  el.addEventListener('pointerup', () => { if(drag === id){ drag = null; save(); } });
+  over.appendChild(el);
+  els.set(id, el);
+  return el;
+}
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function render(t){
+  const alive = new Set(S.items.map(i => i.id));
+  for(const [id, el] of els){ if(!alive.has(id)){ el.remove(); els.delete(id); } }
+  for(const it of S.items){
+    const el = getEl(it.id);
+    const show = t >= it.start && t < it.end;
+    el.style.display = show ? 'block' : 'none';
+    el.classList.toggle('sel', it.id === S.sel);
+    if(!show) continue;
+    const cls = 'it ' + (it.style || S.gstyle) + (it.id === S.sel ? ' sel' : '');
+    if(el.className !== cls) el.className = cls;
+    if(el.dataset.t !== it.text){ el.innerHTML = escapeHtml(it.text).replace(/\n/g,'<br>'); el.dataset.t = it.text; }
+    el.style.left = it.x + 'px';
+    el.style.top = it.y + 'px';
+    el.style.fontSize = it.size + 'px';
+    el.style.color = it.color || '';
+    el.style.fontFamily = it.font || '';
+    el.style.zIndex = 1;
+  }
+}
+
+function loop(){
+  const t = getT();
+  const T = total();
+  if(S.playing && (hasAudio() ? audio.ended : t >= T && T > 0)){ pause(); S.pausedAt = T; }
+  render(t);
+  $('seek').max = T;
+  if(!drag) $('seek').value = Math.min(t, T);
+  $('time').textContent = `${t.toFixed(1)} / ${T.toFixed(1)} সে.`;
+  requestAnimationFrame(loop);
+}
+
+/* ---------- এক্সপোর্ট (WebM) ---------- */
+$('btnRec').onclick = async () => {
+  if(S.recording) return;
+  const dur = total();
+  if(!dur){ alert('আগে কোড চালাও।'); return; }
+  let stream;
+  try{
+    stream = await navigator.mediaDevices.getDisplayMedia({ video:{ frameRate:30 }, audio:true, preferCurrentTab:true });
+  }catch(e){ $('recHint').textContent = 'রেকর্ডিং বাতিল হলো।'; return; }
+  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+  const chunks = [];
+  rec.ondataavailable = e => { if(e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    const blob = new Blob(chunks, { type:'video/webm' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'animation.webm';
+    document.body.appendChild(a); a.click(); a.remove();
+    stream.getTracks().forEach(t => t.stop());
+    S.recording = false;
+    $('recHint').textContent = 'এক্সপোর্ট শেষ। ফাইল ডাউনলোড হয়েছে।';
+    $('btnRec').disabled = false;
+  };
+  S.recording = true;
+  $('btnRec').disabled = true;
+  $('recHint').textContent = 'রেকর্ড হচ্ছে... শেষ না হওয়া পর্যন্ত অন্য কিছু করবেন না।';
+  rec.start(500);
+  restart();
+  const stop = () => { if(rec.state !== 'inactive') rec.stop(); pause(); };
+  const wait = () => {
+    if(getT() >= dur + 0.3 || (!S.playing && getT() > 0.3)) stop();
+    else setTimeout(wait, 150);
+  };
+  wait();
+};
+
+/* ---------- কিবোর্ড ---------- */
+window.addEventListener('keydown', e => {
+  if(e.target.matches('input,textarea,select')) return;
+  if(e.code === 'Space'){ e.preventDefault(); S.playing ? pause() : play(); }
+  if(e.code === 'Delete' && S.sel){ $('ed-del').click(); }
+});
+
+/* ---------- শুরু ---------- */
+load();
+fit();
+renderList();
+fillEditor();
+runCode();
+requestAnimationFrame(loop);
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+</script>
+</body>
+</html>
